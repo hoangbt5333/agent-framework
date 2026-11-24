@@ -3,6 +3,25 @@
 
 > **Notice:** This section is managed by `agent-framework`. Do not edit directly; changes will be overwritten upon upgrade.
 
+## Workflow Modes (Quy trình làm việc)
+
+Agent linh hoạt hoạt động theo 2 chế độ:
+
+### Chế độ 1: Trực tiếp / Single-Agent (MẶC ĐỊNH cho hầu hết các yêu cầu)
+- **Áp dụng:** Bug fix, refactor, thêm tính năng vừa/nhỏ, viết test, căn chỉnh UI, hoặc bất kỳ task nào người dùng không yêu cầu dùng subagent/orchestrator.
+- **Nguyên tắc hoạt động:**
+  1. Agent tự đọc hiểu mã nguồn, chọn kỹ năng (skill) phù hợp (như `feature-development`, `debugging`, `code-validation`, `refactoring`, `test-execution`...).
+  2. Triển khai trực tiếp trên workspace hiện tại (không tạo git worktree, không gọi lệnh `orchestrator/cli.mjs`).
+  3. Tự chạy kiểm thử và xác minh (`npm run validate` hoặc `npm run verify` hoặc lệnh test của dự án).
+  4. **Git Commit chuẩn hóa:** Sau khi kiểm thử vượt qua, tự động stage các file liên quan và tạo local commit theo chuẩn Conventional Commits (tham chiếu skill `git-commit`). TUYỆT ĐỐI KHÔNG tự ý `git push`.
+  5. Đảm bảo working tree sạch sẽ và báo cáo kết quả kèm bằng chứng kiểm thử cùng thông tin commit (hash + message).
+
+### Chế độ 2: Multi-Agent Orchestrator (CHỈ KÍCH HOẠT KHI ĐƯỢC CHỈ ĐỊNH)
+- **Điều kiện kích hoạt:**
+  1. Người dùng yêu cầu rõ ràng (ví dụ: *"dùng orchestrator"*, *"chạy multi-agent"*, *"dùng subagent"*, *"quy trình 8 bước"*).
+  2. HOẶC khi task quá phức tạp (ảnh hưởng > 5-10 files, thay đổi cross-cutting nhiều feature, cần chia task song song): Agent **chủ động ĐỀ XUẤT** dùng Multi-Agent; chỉ kích hoạt khi người dùng đồng ý.
+- **Nguyên tắc hoạt động:** Khi ở chế độ này, Agent đóng vai trò Coordinator và tuân thủ các quy tắc trong `Multi-Agent Workflow Rules` và skill `orchestrator`.
+
 ## Multi-Agent Workflow Rules
 1. **Core vs Project Boundary:** Tuyệt đối không sửa file trong `core/`, `orchestrator/`, `state/`, `logs/`, `.agents/`, `.claude/`, hoặc `project.config.json` để phục vụ nhu cầu riêng của từng Task.
 2. **Canonical Orchestration Commands:**

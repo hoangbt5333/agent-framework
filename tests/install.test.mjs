@@ -217,3 +217,38 @@ test('CLI: node install.mjs hỗ trợ cờ --dry-run qua dòng lệnh', () => {
   assert.match(r.stdout, /\[DRY-RUN\] Simulation completed successfully/);
   assert.equal(existsSync(target), false);
 });
+
+test('installFramework: lũy đẳng (idempotent), cài đặt nhiều lần không nhân bản hooks và settings', () => {
+  const target = mkdtempSync(join(tmpdir(), 'af-inst-idempotent-'));
+
+  // Cài đặt lần 1
+  installFramework({
+    targetDir: target,
+    profileName: 'angular',
+    dryRun: false,
+  });
+
+  const hooksPath = join(target, '.agents', 'hooks.json');
+  const settingsPath = join(target, '.claude', 'settings.json');
+
+  const hooksRun1 = JSON.parse(readFileSync(hooksPath, 'utf8'));
+  const settingsRun1 = JSON.parse(readFileSync(settingsPath, 'utf8'));
+
+  const preToolCount1 = hooksRun1['framework-guard'].PreToolUse.length;
+  const stopCount1 = hooksRun1['framework-guard'].Stop.length;
+  const claudePreToolCount1 = settingsRun1.hooks.PreToolUse.length;
+
+  // Cài đặt lần 2 (nâng cấp hoặc đồng bộ lại)
+  installFramework({
+    targetDir: target,
+    profileName: 'angular',
+    dryRun: false,
+  });
+
+  const hooksRun2 = JSON.parse(readFileSync(hooksPath, 'utf8'));
+  const settingsRun2 = JSON.parse(readFileSync(settingsPath, 'utf8'));
+
+  assert.equal(hooksRun2['framework-guard'].PreToolUse.length, preToolCount1, 'PreToolUse không được nhân bản khi cài đặt lại');
+  assert.equal(hooksRun2['framework-guard'].Stop.length, stopCount1, 'Stop không được nhân bản khi cài đặt lại');
+  assert.equal(settingsRun2.hooks.PreToolUse.length, claudePreToolCount1, 'Claude PreToolUse không được nhân bản khi cài đặt lại');
+});

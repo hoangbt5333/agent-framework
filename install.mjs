@@ -5,6 +5,37 @@ const SCRIPT_DIR = import.meta.dirname;
 const FRAMEWORK_VERSION = fs.readFileSync(path.resolve(SCRIPT_DIR, 'VERSION'), 'utf8').trim();
 
 /**
+ * Deterministically serialize any primitive, array or object for set-based deduplication
+ */
+function serializeForDedupe(val) {
+  if (val === null || typeof val !== 'object') {
+    return JSON.stringify(val);
+  }
+  if (Array.isArray(val)) {
+    return `[${val.map(serializeForDedupe).join(',')}]`;
+  }
+  const keys = Object.keys(val).sort();
+  const props = keys.map((k) => `${JSON.stringify(k)}:${serializeForDedupe(val[k])}`);
+  return `{${props.join(',')}}`;
+}
+
+/**
+ * Deduplicate an array containing primitives or objects while preserving original order
+ */
+function dedupeArray(arr) {
+  const seen = new Set();
+  const result = [];
+  for (const item of arr) {
+    const key = serializeForDedupe(item);
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+/**
  * Deep merge objects (arrays concatenated and deduplicated)
  */
 function mergeDeep(target, source) {
@@ -12,7 +43,7 @@ function mergeDeep(target, source) {
   for (const key of Object.keys(source)) {
     if (Array.isArray(source[key])) {
       const existing = Array.isArray(target[key]) ? target[key] : [];
-      output[key] = Array.from(new Set([...existing, ...source[key]]));
+      output[key] = dedupeArray([...existing, ...source[key]]);
     } else if (source[key] && typeof source[key] === 'object') {
       output[key] = mergeDeep(target[key] || {}, source[key]);
     } else {
